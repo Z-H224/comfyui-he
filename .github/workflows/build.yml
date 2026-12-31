@@ -3,6 +3,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - Dockerfile
+      - workflows/he_depth_vace_api.json
+      - .github/workflows/build.yml
 permissions:
   contents: read
   packages: write
