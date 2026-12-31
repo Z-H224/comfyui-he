@@ -1,0 +1,20 @@
+FROM ghcr.io/saladtechnologies/comfyui-api:comfy0.7.0-api1.16.1-torch2.8.0-cuda12.8-runtime
+# RTX 4090 24GB variant: Wan2.2 VACE-Fun A14B GGUF Q6_K (14.52GB/expert, one expert
+# resident at a time) + UMT5 FP8 (offloaded after text encode) + Wan VAE, baked in.
+# Q8_0 is 18.66GB/expert and leaves too little room for 720x960 activations on 24GB;
+# Q6_K is the highest quant that fits with headroom. Identity comes only from the
+# reference face image; the depth video only controls motion/space.
+ARG GGUF=https://huggingface.co/QuantStack/Wan2.2-VACE-Fun-A14B-GGUF/resolve/main
+ARG HF=https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files
+RUN set -eux; \
+  mkdir -p /opt/ComfyUI/models/unet /opt/ComfyUI/models/text_encoders /opt/ComfyUI/models/vae; \
+  curl -fL --retry 5 -o /opt/ComfyUI/models/unet/Wan2.2-VACE-Fun-A14B-high-noise-Q6_k.gguf $GGUF/HighNoise/Wan2.2-VACE-Fun-A14B-high-noise-Q6_k.gguf; \
+  curl -fL --retry 5 -o /opt/ComfyUI/models/unet/Wan2.2-VACE-Fun-A14B-low-noise-Q6_K.gguf $GGUF/LowNoise/Wan2.2-VACE-Fun-A14B-low-noise-Q6_K.gguf; \
+  curl -fL --retry 5 -o /opt/ComfyUI/models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors $HF/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors; \
+  curl -fL --retry 5 -o /opt/ComfyUI/models/vae/wan_2.1_vae.safetensors $HF/vae/wan_2.1_vae.safetensors
+# GGUF loader (city96) + video load/combine nodes
+RUN git clone --depth 1 https://github.com/city96/ComfyUI-GGUF /opt/ComfyUI/custom_nodes/ComfyUI-GGUF \
+ && pip install --no-cache-dir -r /opt/ComfyUI/custom_nodes/ComfyUI-GGUF/requirements.txt \
+ && git clone --depth 1 https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite /opt/ComfyUI/custom_nodes/ComfyUI-VideoHelperSuite \
+ && pip install --no-cache-dir -r /opt/ComfyUI/custom_nodes/ComfyUI-VideoHelperSuite/requirements.txt || true
+COPY workflows/ /workflows/
