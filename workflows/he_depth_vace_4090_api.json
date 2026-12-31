@@ -1,0 +1,222 @@
+{
+  "prompt": {
+    "1": {
+      "class_type": "UnetLoaderGGUF",
+      "inputs": {
+        "unet_name": "Wan2.2-VACE-Fun-A14B-high-noise-Q6_k.gguf"
+      }
+    },
+    "2": {
+      "class_type": "UnetLoaderGGUF",
+      "inputs": {
+        "unet_name": "Wan2.2-VACE-Fun-A14B-low-noise-Q6_K.gguf"
+      }
+    },
+    "3": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+        "type": "wan"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "wan_2.1_vae.safetensors"
+      }
+    },
+    "5": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "Strictly follow the depth control video: same spatial perspective, camera movement, composition, all limb movements and relative positions. Replace only the face shape and facial features with the reference woman He: longer oval face, medium round almond eyes, narrow double eyelids, flat straight fine eyebrows, pale nude-pink lips, extremely faint blush, pale cool ivory skin. Everything else unchanged: same dark brown blunt bangs bob haircut, same charcoal ring-neck halter high-neck tight mini dress with bare shoulders, same black square-round glasses, same plain light wall, cream floor-length curtain, pale beige-grey vertical striped rug, same dim low-saturation warm brown lighting, phone front camera texture, visible grain, photorealistic, coherent motion, consistent identity",
+        "clip": [
+          "3",
+          0
+        ]
+      }
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "different face, short round face, pointed chin, enlarged eyes, coral red lips, apple cheek blush, sweet makeup, changed hairstyle, changed outfit, lace, straps, changed background, bed, furniture, bright orange light, pink filter, plastic skin, deformed hands, extra fingers, watermark, text, flicker, morphing",
+        "clip": [
+          "3",
+          0
+        ]
+      }
+    },
+    "7": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "REPLACE_WITH_HE_REFERENCE_FACE"
+      }
+    },
+    "8": {
+      "class_type": "VHS_LoadVideo",
+      "inputs": {
+        "video": "REPLACE_WITH_DEPTH_VIDEO",
+        "force_rate": 30,
+        "custom_width": 720,
+        "custom_height": 960,
+        "frame_load_cap": 179,
+        "skip_first_frames": 0,
+        "select_every_nth": 1
+      }
+    },
+    "9": {
+      "class_type": "WanVaceToVideo",
+      "inputs": {
+        "positive": [
+          "5",
+          0
+        ],
+        "negative": [
+          "6",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ],
+        "width": 720,
+        "height": 960,
+        "length": 179,
+        "batch_size": 1,
+        "strength": 1.0,
+        "control_video": [
+          "8",
+          0
+        ],
+        "reference_image": [
+          "7",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "ModelSamplingSD3",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "shift": 8.0
+      }
+    },
+    "11": {
+      "class_type": "ModelSamplingSD3",
+      "inputs": {
+        "model": [
+          "2",
+          0
+        ],
+        "shift": 8.0
+      }
+    },
+    "12": {
+      "class_type": "KSamplerAdvanced",
+      "inputs": {
+        "model": [
+          "10",
+          0
+        ],
+        "positive": [
+          "9",
+          0
+        ],
+        "negative": [
+          "9",
+          1
+        ],
+        "latent_image": [
+          "9",
+          2
+        ],
+        "add_noise": "enable",
+        "noise_seed": 20261231,
+        "steps": 30,
+        "cfg": 6.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 0,
+        "end_at_step": 15,
+        "return_with_leftover_noise": "enable"
+      }
+    },
+    "13": {
+      "class_type": "KSamplerAdvanced",
+      "inputs": {
+        "model": [
+          "11",
+          0
+        ],
+        "positive": [
+          "9",
+          0
+        ],
+        "negative": [
+          "9",
+          1
+        ],
+        "latent_image": [
+          "12",
+          0
+        ],
+        "add_noise": "disable",
+        "noise_seed": 0,
+        "steps": 30,
+        "cfg": 6.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 15,
+        "end_at_step": 10000,
+        "return_with_leftover_noise": "disable"
+      }
+    },
+    "14": {
+      "class_type": "TrimLatentNode",
+      "inputs": {
+        "samples": [
+          "13",
+          0
+        ],
+        "amount": [
+          "9",
+          3
+        ]
+      }
+    },
+    "15": {
+      "class_type": "VAEDecodeTiled",
+      "inputs": {
+        "samples": [
+          "14",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ],
+        "tile_size": 512,
+        "overlap": 64,
+        "temporal_size": 64,
+        "temporal_overlap": 8
+      }
+    },
+    "16": {
+      "class_type": "VHS_VideoCombine",
+      "inputs": {
+        "images": [
+          "15",
+          0
+        ],
+        "frame_rate": 30,
+        "loop_count": 0,
+        "filename_prefix": "he_depth",
+        "format": "video/h264-mp4",
+        "pingpong": false,
+        "save_output": true
+      }
+    }
+  }
+}
